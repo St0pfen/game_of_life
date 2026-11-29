@@ -65,6 +65,10 @@ impl GameOfLife {
     }
 
     fn check_cell(&self, x: usize, y: usize) -> bool {
+        if self.size == 1 {
+            return false;
+        }
+
         let mut count = 0;
         let size = self.size as usize;
         let x = x as usize;
@@ -77,6 +81,10 @@ impl GameOfLife {
         ];
 
         for &(dx, dy) in DIRECTIONS.iter() {
+            // On a 2x2 board, +1 and -1 wrap to the same coordinate.
+            if size == 2 && (dx > 0 || dy > 0) {
+                continue;
+            }
             let mut nx = x as isize + dx;
             let mut ny = y as isize + dy;
             // check if point is on the border -> check the opposite side
