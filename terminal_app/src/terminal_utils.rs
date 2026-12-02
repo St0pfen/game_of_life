@@ -35,13 +35,19 @@ pub fn user_creates_custom_board(size: usize) -> Vec<Vec<bool>> {
     for i in 0..size {
         let row: String;
         scan!("{}", row);
-        for (j, c) in row.chars().enumerate() {
-            if c == 'x' {
-                board[i][j] = true;
-            }
-        }
+        board[i] = parse_custom_row(&row, size);
     }
     return board;
+}
+
+// Turns one raw input row into a board row: 'x' is alive, anything else is dead.
+// Rows shorter than the board are padded with dead cells; extra characters are ignored.
+fn parse_custom_row(row: &str, size: usize) -> Vec<bool> {
+    let mut cells = vec![false; size];
+    for (j, c) in row.chars().take(size).enumerate() {
+        cells[j] = c == 'x';
+    }
+    cells
 }
 
 #[cfg(test)]
@@ -62,5 +68,23 @@ mod tests {
         let lines: Vec<&str> = rendered.lines().collect();
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0], "⬜🟩");
+    }
+
+    #[test]
+    fn parse_custom_row_marks_only_x_as_alive() {
+        assert_eq!(parse_custom_row("oxx", 3), vec![false, true, true]);
+        // Anything that is not 'x' counts as dead, matching the prompt.
+        assert_eq!(parse_custom_row("Xx.", 3), vec![false, true, false]);
+    }
+
+    #[test]
+    fn parse_custom_row_pads_short_rows() {
+        assert_eq!(parse_custom_row("x", 3), vec![true, false, false]);
+        assert_eq!(parse_custom_row("", 2), vec![false, false]);
+    }
+
+    #[test]
+    fn parse_custom_row_truncates_overlong_rows_without_panicking() {
+        assert_eq!(parse_custom_row("xxxxx", 3), vec![true, true, true]);
     }
 }
