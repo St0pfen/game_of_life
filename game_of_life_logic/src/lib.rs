@@ -39,9 +39,15 @@ impl GameOfLife {
             }
         }
 
-    pub fn use_custom_board(&mut self, board: Vec<Vec<bool>>, size: usize) {
+    pub fn use_custom_board(&mut self, board: Vec<Vec<bool>>) -> Result<(), String> {
+        let size = board.len();
+        if size == 0 || board.iter().any(|row| row.len() != size) {
+            return Err("board must be non-empty and square".to_string());
+        }
         self.board = board;
-        self.size = size.try_into().unwrap();
+        self.size = size;
+        self.game_history.clear();
+        Ok(())
     }
 
     pub fn use_random_board(&mut self,size: usize) {
@@ -56,12 +62,26 @@ impl GameOfLife {
         self.size = size;
     }
 
-    pub fn insert_cell(&mut self, x: usize, y: usize) {
+    pub fn insert_cell(&mut self, x: usize, y: usize) -> Result<(), String> {
+        if x >= self.size || y >= self.size {
+            return Err(format!(
+                "cell ({}, {}) is out of bounds for a {}x{} board",
+                x, y, self.size, self.size
+            ));
+        }
         self.board[x][y] = true;
+        Ok(())
     }
 
-    pub fn remove_cell(&mut self, x: usize, y: usize) {
+    pub fn remove_cell(&mut self, x: usize, y: usize) -> Result<(), String> {
+        if x >= self.size || y >= self.size {
+            return Err(format!(
+                "cell ({}, {}) is out of bounds for a {}x{} board",
+                x, y, self.size, self.size
+            ));
+        }
         self.board[x][y] = false;
+        Ok(())
     }
 
     fn check_cell(&self, x: usize, y: usize) -> bool {

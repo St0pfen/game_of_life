@@ -57,7 +57,7 @@ mod tests {
     #[test]
     fn get_grid_string_only_borrows_the_game() {
         let mut game = gol::create_game(2);
-        game.insert_cell(0, 1);
+        game.insert_cell(0, 1).unwrap();
 
         let rendered = get_grid_string(&game);
 
