@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use clearscreen::clear;
 use text_io::scan;
 
+mod prompt;
 mod terminal_utils;
 use terminal_utils as tu;
 
@@ -10,11 +11,20 @@ fn main() -> ExitCode {
     loop {
         main_menu();
         let _ = clear();
-        let size = select_size();
+        let size = match select_size() {
+            Some(size) => size,
+            None => return no_input(),
+        };
         let _ = clear();
-        let sleep_time_in_millis = select_sleep_time();
+        let sleep_time_in_millis = match select_sleep_time() {
+            Some(sleep_time_in_millis) => sleep_time_in_millis,
+            None => return no_input(),
+        };
         let _ = clear();
-        let max_generation = select_max_generation();
+        let max_generation = match select_max_generation() {
+            Some(max_generation) => max_generation,
+            None => return no_input(),
+        };
         let use_custom_board = select_board();
         let _ = clear();
         let mut game = gol::create_game(1);
@@ -38,6 +48,11 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn no_input() -> ExitCode {
+    println!("\nNo input available, exiting.");
+    ExitCode::FAILURE
+}
+
 fn main_menu() {
     tu::print_headline("Game of Life");
     println!("In your terminal!");
@@ -47,49 +62,37 @@ fn main_menu() {
     scan!("{}", garbage);
 }
 
-fn select_size() -> usize {
+fn select_size() -> Option<usize> {
     tu::print_headline("Select board size");
-    let mut size;
-    loop {
-        println!("Please enter the size of the board (2-500): ");
-        scan!("{}", size);
-        if size > 1 && size <= 500 {
-            break;
-        } else {
-            println!("Please enter a value between 2 and 50.");
-        }
-    }
-    return size;
+    prompt::ask_number(
+        &mut prompt::stdin_lines(),
+        &mut std::io::stdout(),
+        "Please enter the size of the board (2-500): ",
+        2..=500,
+        "Please enter a value between 2 and 500.",
+    )
 }
 
-fn select_sleep_time() -> usize {
+fn select_sleep_time() -> Option<usize> {
     tu::print_headline("Select sleep time");
-    let mut sleep_time;
-    loop {
-        println!("Please enter the sleep time in milliseconds (1-1000): ");
-        scan!("{}", sleep_time);
-        if sleep_time > 0 && sleep_time <= 1000 {
-            break;
-        } else {
-            println!("Please enter a value between 1 and 1000.");
-        }
-    }
-    return sleep_time;
+    prompt::ask_number(
+        &mut prompt::stdin_lines(),
+        &mut std::io::stdout(),
+        "Please enter the sleep time in milliseconds (1-1000): ",
+        1..=1000,
+        "Please enter a value between 1 and 1000.",
+    )
 }
 
-fn select_max_generation() -> usize {
+fn select_max_generation() -> Option<usize> {
     tu::print_headline("Select max generation");
-    let mut max_generation;
-    loop {
-        println!("Please enter the max generation (1-1000): ");
-        scan!("{}", max_generation);
-        if max_generation > 0 && max_generation <= 1000 {
-            break;
-        } else {
-            println!("Please enter a value between 1 and 1000.");
-        }
-    }
-    return max_generation;
+    prompt::ask_number(
+        &mut prompt::stdin_lines(),
+        &mut std::io::stdout(),
+        "Please enter the max generation (1-1000): ",
+        1..=1000,
+        "Please enter a value between 1 and 1000.",
+    )
 }
 
 fn select_board() -> bool {
