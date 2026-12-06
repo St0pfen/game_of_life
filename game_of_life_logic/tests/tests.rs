@@ -14,7 +14,7 @@ mod tests {
             vec![true, false, true],
         ];
         let mut game = create_game(1);
-        game.use_custom_board(board.clone(), 3);
+        game.use_custom_board(board.clone()).unwrap();
         game.update_game();
     
         assert_eq!(game.board, vec![
@@ -33,10 +33,10 @@ mod tests {
             vec![false, false, false],
         ];
         let mut game = create_game(1);
-        game.use_custom_board(board.clone(), 3);
+        game.use_custom_board(board.clone()).unwrap();
 
         // Insert a cell at position (1, 1)
-        game.insert_cell(1, 1);
+        game.insert_cell(1, 1).unwrap();
 
         // Assert that the updated game has the correct board
         assert_eq!(game.board, vec![
@@ -70,6 +70,33 @@ mod tests {
     }
 
     #[test]
+    fn use_custom_board_rejects_non_square_board() {
+        let mut game = create_game(1);
+        let result = game.use_custom_board(vec![vec![true, false], vec![true]]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn use_custom_board_derives_size_from_board() {
+        let mut game = create_game(1);
+        game.use_custom_board(vec![vec![true, false], vec![false, true]])
+            .unwrap();
+        assert_eq!(game.size, 2);
+    }
+
+    #[test]
+    fn insert_cell_rejects_out_of_bounds_coordinates() {
+        let mut game = create_game(3);
+        assert!(game.insert_cell(3, 0).is_err());
+    }
+
+    #[test]
+    fn remove_cell_rejects_out_of_bounds_coordinates() {
+        let mut game = create_game(3);
+        assert!(game.remove_cell(0, 3).is_err());
+    }
+
+    #[test]
     fn rotate_stick() {
         // Create a game with a 5x5 board
         let board = vec![
@@ -80,7 +107,7 @@ mod tests {
             vec![false, false, false, false, false],
         ];
         let mut game = create_game(1);
-        game.use_custom_board(board.clone(), 5);
+        game.use_custom_board(board.clone()).unwrap();
 
         // Update the game
         game.update_game();

@@ -30,7 +30,10 @@ fn main() -> ExitCode {
         let mut game = gol::create_game(1);
         if use_custom_board {
             let board_from_user = tu::user_creates_custom_board(size);
-            game.use_custom_board(board_from_user, size);
+            if let Err(error) = game.use_custom_board(board_from_user) {
+                println!("{}", error);
+                continue;
+            }
             let _ = clear();
         } else {
             game.use_random_board(size);
