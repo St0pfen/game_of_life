@@ -1,6 +1,11 @@
 use rand::prelude::*;
 use std::collections::VecDeque;
 
+/// How many past states are kept for loop detection. A cycle is detected as
+/// soon as the newest state matches any older one, so the window has to be
+/// longer than the transient plus the period of the loop.
+const HISTORY_LIMIT: usize = 4096;
+
 
 #[derive(Clone)]
 pub struct GameOfLife {
@@ -34,7 +39,7 @@ impl GameOfLife {
         fn manage_history(&mut self) {
             let state_hash = self.hash_state();
             self.game_history.push_front(state_hash);
-            while self.game_history.len() > 4 {
+            while self.game_history.len() > HISTORY_LIMIT {
                 self.game_history.pop_back();
             }
         }
@@ -60,6 +65,8 @@ impl GameOfLife {
         }
         self.board = board;
         self.size = size;
+        // Hashes of the previous board say nothing about this one.
+        self.game_history.clear();
     }
 
     pub fn insert_cell(&mut self, x: usize, y: usize) -> Result<(), String> {
@@ -135,14 +142,23 @@ impl GameOfLife {
             return true;
         }
 
-        // check if the game is in a loop
-        for i in 1..self.game_history.len() {
-            if self.game_history[i] == self.game_history[0] {
-                return true;
-            }
-        }
+        // check if the game is in a loop: the newest state already occurred
+        // at some earlier generation
+        self.detected_cycle_length().is_some()
+    }
 
-        return false;
+    /// Length of the cycle the board is currently repeating, if any.
+    ///
+    /// The newest state is compared against every state still in the history,
+    /// so oscillators of any period up to [`HISTORY_LIMIT`] are found, not
+    /// just period-1 to period-3 ones.
+    pub fn detected_cycle_length(&self) -> Option<usize> {
+        let newest = *self.game_history.front()?;
+        self.game_history
+            .iter()
+            .skip(1)
+            .position(|hash| *hash == newest)
+            .map(|index| index + 1)
     }
 
     fn hash_state(&self) -> u64 {
