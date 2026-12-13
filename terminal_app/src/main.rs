@@ -67,12 +67,20 @@ fn main_menu() {
 
 fn select_size() -> Option<usize> {
     tu::print_headline("Select board size");
+    let columns = tu::terminal_columns();
+    let max = tu::max_board_size(columns);
+    if max < tu::MAX_BOARD_SIZE {
+        println!(
+            "Your terminal is {} columns wide, so each board row may be at most {} cells.",
+            columns, max
+        );
+    }
     prompt::ask_number(
         &mut prompt::stdin_lines(),
         &mut std::io::stdout(),
-        "Please enter the size of the board (2-500): ",
-        2..=500,
-        "Please enter a value between 2 and 500.",
+        &format!("Please enter the size of the board (2-{}): ", max),
+        2..=max,
+        &format!("Please enter a value between 2 and {}.", max),
     )
 }
 

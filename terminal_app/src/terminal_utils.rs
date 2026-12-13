@@ -2,6 +2,24 @@ use text_io::scan;
 use text_to_ascii_art::to_art;
 use game_of_life_logic as gol;
 
+// Each cell is drawn as one emoji, which occupies 2 display columns.
+pub const CELL_COLUMNS: usize = 2;
+pub const MIN_BOARD_SIZE: usize = 2;
+pub const MAX_BOARD_SIZE: usize = 500;
+
+// Largest board that renders one row per line in a terminal `columns` wide.
+pub fn max_board_size(columns: usize) -> usize {
+    (columns / CELL_COLUMNS).clamp(MIN_BOARD_SIZE, MAX_BOARD_SIZE)
+}
+
+// Terminal width in columns; falls back to COLUMNS and then 80 when stdout
+// is not a terminal (pipes, CI), where ioctl reports nothing.
+pub fn terminal_columns() -> usize {
+    let from_ioctl = terminal_size::terminal_size().map(|(width, _)| width.0 as usize);
+    let from_env = std::env::var("COLUMNS").ok().and_then(|c| c.parse().ok());
+    from_ioctl.or(from_env).unwrap_or(80)
+}
+
 // Function to print the board in the terminal, using the Grid library
 pub fn get_grid_string(game: &gol::GameOfLife) -> String {
     let mut result = String::new();
@@ -68,6 +86,38 @@ mod tests {
         let lines: Vec<&str> = rendered.lines().collect();
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0], "⬜🟩");
+    }
+
+    #[test]
+    fn max_board_size_fits_half_the_terminal_width() {
+        // Every cell is one emoji = 2 display columns.
+        assert_eq!(max_board_size(80), 40);
+        assert_eq!(max_board_size(200), 100);
+        assert_eq!(max_board_size(500), 250);
+    }
+
+    #[test]
+    fn max_board_size_clamps_to_the_supported_range() {
+        // Too narrow terminals still get the smallest playable board.
+        assert_eq!(max_board_size(1), MIN_BOARD_SIZE);
+        assert_eq!(max_board_size(0), MIN_BOARD_SIZE);
+        // Wide terminals never exceed the documented maximum.
+        assert_eq!(max_board_size(4000), MAX_BOARD_SIZE);
+    }
+
+    #[test]
+    fn a_board_of_maximum_selectable_size_fits_the_terminal() {
+        let columns = 80;
+        let mut game = gol::create_game(max_board_size(columns));
+        game.use_random_board(max_board_size(columns));
+
+        let widest_line = get_grid_string(&game)
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap();
+
+        assert!(widest_line * CELL_COLUMNS <= columns);
     }
 
     #[test]
