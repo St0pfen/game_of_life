@@ -1,4 +1,3 @@
-use text_io::scan;
 use text_to_ascii_art::to_art;
 use game_of_life_logic as gol;
 
@@ -47,15 +46,22 @@ pub fn print_headline(headline: &str) {
 
 // Function that allows the user to create a custom board with x and o's
 pub fn user_creates_custom_board(size: usize) -> Vec<Vec<bool>> {
-    let mut board = vec![vec![false; size]; size];
     println!("Please enter {} characters for each row. Use 'x' for a living cell and 'o' for a dead cell.", size);
     println!("You will have to enter {} rows. EXAMPLE: 'ooooo' ENTER 'oxxxo' ENTER 'ooooo' ENTER", size);
-    for i in 0..size {
-        let row: String;
-        scan!("{}", row);
-        board[i] = parse_custom_row(&row, size);
+    read_custom_board(&mut crate::prompt::stdin_lines(), size)
+}
+
+// Reads exactly `size` rows, one line per row, from `lines`.
+// Reading whole lines (instead of whitespace-delimited tokens) keeps spaces
+// inside a row and lets a blank line stand for an all-dead row, so the board
+// the user typed is the board that is played. Missing rows stay dead.
+fn read_custom_board<I: Iterator<Item = String>>(lines: &mut I, size: usize) -> Vec<Vec<bool>> {
+    let mut board = vec![vec![false; size]; size];
+    for row in board.iter_mut() {
+        let line = lines.next().unwrap_or_default();
+        *row = parse_custom_row(line.trim_end(), size);
     }
-    return board;
+    board
 }
 
 // Turns one raw input row into a board row: 'x' is alive, anything else is dead.
@@ -136,5 +142,41 @@ mod tests {
     #[test]
     fn parse_custom_row_truncates_overlong_rows_without_panicking() {
         assert_eq!(parse_custom_row("xxxxx", 3), vec![true, true, true]);
+    }
+
+    fn board_from(rows: &[&str], size: usize) -> Vec<Vec<bool>> {
+        let mut lines = rows.iter().map(|row| row.to_string());
+        read_custom_board(&mut lines, size)
+    }
+
+    #[test]
+    fn read_custom_board_reads_one_line_per_row() {
+        // `x o o` is a single row: the spaces belong to that row instead of
+        // being split into extra rows.
+        let board = board_from(&["x o o", "ooo", "x x x"], 3);
+        assert_eq!(board.len(), 3);
+        assert_eq!(board[0], vec![true, false, false]);
+        assert_eq!(board[1], vec![false, false, false]);
+        assert_eq!(board[2], vec![true, false, true]);
+    }
+
+    #[test]
+    fn read_custom_board_keeps_blank_rows_in_place() {
+        // A blank line is an all-dead row and must not shift the rows below it.
+        let board = board_from(&["", "x", "xx"], 3);
+        assert_eq!(board[0], vec![false, false, false]);
+        assert_eq!(board[1], vec![true, false, false]);
+        assert_eq!(board[2], vec![true, true, false]);
+    }
+
+    #[test]
+    fn read_custom_board_pads_short_input_with_dead_rows() {
+        // EOF before `size` rows: the remaining rows stay dead instead of
+        // panicking or dropping rows.
+        let board = board_from(&["x"], 3);
+        assert_eq!(board.len(), 3);
+        assert_eq!(board[0], vec![true, false, false]);
+        assert_eq!(board[1], vec![false, false, false]);
+        assert_eq!(board[2], vec![false, false, false]);
     }
 }
