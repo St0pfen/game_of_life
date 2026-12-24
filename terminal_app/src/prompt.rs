@@ -36,12 +36,50 @@ where
 
 /// One line-oriented view of stdin, shared by all prompts.
 pub fn stdin_lines() -> impl Iterator<Item = String> {
-    std::io::stdin().lines().map_while(Result::ok)
+    readable_lines(std::io::stdin().lines())
+}
+
+/// Turns a raw line iterator (yielding `io::Result<String>`) into one that
+/// yields only the successfully read lines.
+///
+/// A line that is not valid UTF-8 — or any other per-line read error — is
+/// skipped instead of ending the stream, so a single bad byte no longer aborts
+/// the whole prompt sequence. A genuine EOF is still represented by the
+/// iterator ending.
+pub fn readable_lines<I>(lines: I) -> impl Iterator<Item = String>
+where
+    I: Iterator<Item = std::io::Result<String>>,
+{
+    lines.filter_map(Result::ok)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::ask_number;
+    use super::{ask_number, readable_lines};
+
+    fn invalid_utf8() -> std::io::Result<String> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "stream did not contain valid UTF-8",
+        ))
+    }
+
+    #[test]
+    fn readable_lines_skips_unreadable_lines_and_keeps_reading() {
+        let raw = vec![Ok("2".to_string()), invalid_utf8(), Ok("5".to_string())];
+        let collected: Vec<String> = readable_lines(raw.into_iter()).collect();
+        assert_eq!(collected, vec!["2".to_string(), "5".to_string()]);
+    }
+
+    #[test]
+    fn numeric_prompt_survives_a_non_utf8_line() {
+        // A single invalid byte must not end the stream: the surrounding valid
+        // answers still reach the prompt instead of triggering "no input".
+        let raw = vec![invalid_utf8(), Ok("7".to_string())];
+        let mut lines = readable_lines(raw.into_iter());
+        let value = ask_number(&mut lines, &mut Vec::new(), "size: ", 2..=500, "invalid");
+        assert_eq!(value, Some(7));
+    }
 
     fn ask(input: &[&str]) -> (Option<usize>, String) {
         let mut lines = input.iter().map(|line| line.to_string());
