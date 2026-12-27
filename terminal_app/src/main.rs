@@ -61,8 +61,7 @@ fn main_menu() {
     println!("In your terminal!");
     //wait for user input
     println!("Press enter to start the game");
-    let mut garbage = String::new();
-    std::io::stdin().read_line(&mut garbage).unwrap();
+    prompt::consume_line(&mut std::io::stdin().lock());
 }
 
 fn select_size() -> Option<usize> {
@@ -141,6 +140,5 @@ fn game_loop(mut game: gol::GameOfLife, sleep_time_in_millis: usize, max_generat
     let grid_string = tu::get_grid_string(&game);
     println!("{}", grid_string);
     println!("Press enter to return to continue.");
-    let mut garbage = String::new();
-    std::io::stdin().read_line(&mut garbage).unwrap();
+    prompt::consume_line(&mut std::io::stdin().lock());
 }

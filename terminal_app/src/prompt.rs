@@ -34,6 +34,17 @@ where
     }
 }
 
+/// Consumes exactly one line from `reader` and throws it away.
+///
+/// Used for the "Press enter" prompts. A line that is not valid UTF-8, or any
+/// other per-line read error, is consumed and ignored instead of panicking, so
+/// a stray bad byte on stdin no longer aborts the app before the game starts
+/// or after a game ends. A genuine EOF is tolerated as well.
+pub fn consume_line<R: std::io::BufRead>(reader: &mut R) {
+    let mut line = String::new();
+    let _ = reader.read_line(&mut line);
+}
+
 /// One line-oriented view of stdin, shared by all prompts.
 pub fn stdin_lines() -> impl Iterator<Item = String> {
     readable_lines(std::io::stdin().lines())
@@ -55,13 +66,30 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{ask_number, readable_lines};
+    use super::{ask_number, consume_line, readable_lines};
 
     fn invalid_utf8() -> std::io::Result<String> {
         Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "stream did not contain valid UTF-8",
         ))
+    }
+
+    #[test]
+    fn consume_line_skips_a_non_utf8_line_without_panicking() {
+        // The bad byte must be consumed as one line: the following line stays
+        // intact and is read by the next call instead of being swallowed.
+        let mut reader = std::io::Cursor::new(b"\xff\nnext\n".to_vec());
+        consume_line(&mut reader);
+        let mut line = String::new();
+        std::io::BufRead::read_line(&mut reader, &mut line).unwrap();
+        assert_eq!(line, "next\n");
+    }
+
+    #[test]
+    fn consume_line_tolerates_eof() {
+        let mut reader = std::io::Cursor::new(Vec::new());
+        consume_line(&mut reader);
     }
 
     #[test]
